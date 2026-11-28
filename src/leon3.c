@@ -52,12 +52,81 @@
 
 #define GRETH_ADDRESS       0x80000B00
 
+/* Debug support unit. Its time tag counter is the monotonic clock source of
+ * BSPs that have no other timer for it, e.g. RTEMS 6
+ * leon3_counter_initialize(), which reads the byte at DSU_ADDRESS + 0x08.
+ * Only the time tag is modelled: the rest of the register block reads as
+ * zero, as a mapped peripheral would, instead of raising a bus error.
+ */
+
+#define DSU_ADDRESS         0x90000000
+
+#define DSU_TIME_TAG        0x08
+#define DSU_REGISTERS       0x100
+/* grlib_ahbs_add() derives the region size from ~(mask << 24) + 1, so the
+ * 0x100 byte window needs the 0xFFF used for ROM_MASKPP. */
+#define DSU_ADDR_MASK       0xFFF
+
 /* Memory exception waitstates.  */
 #define MEM_EX_WS 	1
 
 /* Forward declarations. */
 
 static char *get_mem_ptr (uint32 addr, uint32 size);
+
+/* Debug support unit. The time tag counter is a free running count of
+ * simulator clocks, relative to the time the simulator was reset.
+ */
+
+static uint64 dsu_time_tag_base;
+
+static void
+dsu_reset (void)
+{
+  dsu_time_tag_base = ebase.simtime;
+}
+
+static int
+dsu_read (uint32 addr, uint32 * data)
+{
+  switch (addr & (DSU_REGISTERS - 1))
+    {
+    case DSU_TIME_TAG:
+      /* Eight bits, as the real counter register presents them. */
+      *data = (uint32) ((ebase.simtime - dsu_time_tag_base) & 0xff);
+      return 4;
+    default:
+      /* Registers this model does not implement read as zero. Returning an
+       * error here would turn a probe of an unimplemented field into a bus
+       * error, which no real slave does for a mapped address. */
+      *data = 0;
+      return 4;
+    }
+}
+
+static int
+dsu_write (uint32 addr, uint32 * data, uint32 sz)
+{
+  /* The DSU is a passive debug peripheral; writes have no effect. */
+  (void) addr;
+  (void) data;
+  (void) sz;
+  return 1;
+}
+
+static void
+dsu_add (int irq, uint32 addr, uint32 mask)
+{
+  (void) irq;
+  (void) addr;
+  (void) mask;
+  if (sis_verbose)
+    printf (" Debug support unit                0x%08x\n", DSU_ADDRESS);
+}
+
+const struct grlib_ipcore dsu = {
+  NULL, dsu_reset, dsu_read, dsu_write, dsu_add
+};
 
 /* One-time init. */
 
@@ -89,6 +158,7 @@ init_sim (void)
   grlib_apb_add (&gptimer_apbctrl1, 8, GPTIMER_APBCTRL1_ADDRESS, GPTIMER_ADDRESS_MASK);
   grlib_apb_add (&gptimer_apbctrl2, 7, GPTIMER_APBCTRL2_ADDRESS, GPTIMER_ADDRESS_MASK);
   grlib_apb_add (&greth, 6, GRETH_ADDRESS, 0xFFFF);
+  grlib_ahbs_add (&dsu, 0, DSU_ADDRESS, DSU_ADDR_MASK);
 
   grlib_init ();
   ebase.ramstart = RAM_START;

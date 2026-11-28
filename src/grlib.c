@@ -1180,6 +1180,11 @@ uart_write (apbuart_type *uart, uint32_t addr, uint32_t * data, uint32_t sz)
     }
     case APBUART_STATUS_REGISTER_ADDRESS:
     {
+      /* The status register is read-only in the APBUART; a store to it is
+       * ignored, not rejected. Leaving result at 1 reports a bus error, which
+       * becomes a data access exception for software that clears the register,
+       * e.g. the RTEMS 6 LEON3 Uart_shutdown(). */
+      result = 0;
       break;
     }
     case APBUART_CONTROL_REGISTER_ADDRESS:
