@@ -54,7 +54,7 @@
 
 /* Debug support unit. Its time tag counter is the monotonic clock source of
  * BSPs that have no other timer for it, e.g. RTEMS 6
- * leon3_counter_initialize(), which reads the byte at DSU_ADDRESS + 0x08.
+ * leon3_counter_initialize(), which reads the 32-bit word at DSU_ADDRESS + 0x08.
  * Only the time tag is modelled: the rest of the register block reads as
  * zero, as a mapped peripheral would, instead of raising a bus error.
  */
@@ -63,9 +63,19 @@
 
 #define DSU_TIME_TAG        0x08
 #define DSU_REGISTERS       0x100
-/* grlib_ahbs_add() derives the region size from ~(mask << 24) + 1, so the
- * 0x100 byte window needs the 0xFFF used for ROM_MASKPP. */
+/* The GR712RC time tag counter is 30 bits wide and reads as a 32-bit word
+ * with the top two bits zero. Software that widens it to 32 bits, as RTEMS 6
+ * does with a left shift, relies on it wrapping at 2^30, not earlier. */
+#define DSU_TIME_TAG_MASK   0x3FFFFFFF
+/* grlib_ahbs_add() derives the region size from ~(mask << 24) + 1, so this
+ * mask maps a 16 MiB window (0x90000000 - 0x90FFFFFF). dsu_read() masks the
+ * offset with DSU_REGISTERS - 1, so the DSU_REGISTERS block repeats across
+ * the whole window. */
 #define DSU_ADDR_MASK       0xFFF
+
+/* grlib_read() and grlib_write() treat a non-zero return from a core's read
+ * or write handler as a successful access, and zero as a bus error. */
+#define DSU_ACCESS_OK       1
 
 /* Memory exception waitstates.  */
 #define MEM_EX_WS 	1
@@ -92,15 +102,15 @@ dsu_read (uint32 addr, uint32 * data)
   switch (addr & (DSU_REGISTERS - 1))
     {
     case DSU_TIME_TAG:
-      /* Eight bits, as the real counter register presents them. */
-      *data = (uint32) ((ebase.simtime - dsu_time_tag_base) & 0xff);
-      return 4;
+      *data = (uint32) ((ebase.simtime - dsu_time_tag_base)
+                        & DSU_TIME_TAG_MASK);
+      return DSU_ACCESS_OK;
     default:
       /* Registers this model does not implement read as zero. Returning an
        * error here would turn a probe of an unimplemented field into a bus
        * error, which no real slave does for a mapped address. */
       *data = 0;
-      return 4;
+      return DSU_ACCESS_OK;
     }
 }
 
@@ -111,7 +121,7 @@ dsu_write (uint32 addr, uint32 * data, uint32 sz)
   (void) addr;
   (void) data;
   (void) sz;
-  return 1;
+  return DSU_ACCESS_OK;
 }
 
 static void
