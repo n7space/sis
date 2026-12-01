@@ -52,12 +52,91 @@
 
 #define GRETH_ADDRESS       0x80000B00
 
+/* Debug support unit. Its time tag counter is the monotonic clock source of
+ * BSPs that have no other timer for it, e.g. RTEMS 6
+ * leon3_counter_initialize(), which reads the 32-bit word at DSU_ADDRESS + 0x08.
+ * Only the time tag is modelled: the rest of the register block reads as
+ * zero, as a mapped peripheral would, instead of raising a bus error.
+ */
+
+#define DSU_ADDRESS         0x90000000
+
+#define DSU_TIME_TAG        0x08
+#define DSU_REGISTERS       0x100
+/* The GR712RC time tag counter is 30 bits wide and reads as a 32-bit word
+ * with the top two bits zero. Software that widens it to 32 bits, as RTEMS 6
+ * does with a left shift, relies on it wrapping at 2^30, not earlier. */
+#define DSU_TIME_TAG_MASK   0x3FFFFFFF
+/* grlib_ahbs_add() derives the region size from ~(mask << 24) + 1, so this
+ * mask maps a 16 MiB window (0x90000000 - 0x90FFFFFF). dsu_read() masks the
+ * offset with DSU_REGISTERS - 1, so the DSU_REGISTERS block repeats across
+ * the whole window. */
+#define DSU_ADDR_MASK       0xFFF
+
+/* grlib_read() and grlib_write() treat a non-zero return from a core's read
+ * or write handler as a successful access, and zero as a bus error. */
+#define DSU_ACCESS_OK       1
+
 /* Memory exception waitstates.  */
 #define MEM_EX_WS 	1
 
 /* Forward declarations. */
 
 static char *get_mem_ptr (uint32 addr, uint32 size);
+
+/* Debug support unit. The time tag counter is a free running count of
+ * simulator clocks, relative to the time the simulator was reset.
+ */
+
+static uint64 dsu_time_tag_base;
+
+static void
+dsu_reset (void)
+{
+  dsu_time_tag_base = ebase.simtime;
+}
+
+static int
+dsu_read (uint32 addr, uint32 * data)
+{
+  switch (addr & (DSU_REGISTERS - 1))
+    {
+    case DSU_TIME_TAG:
+      *data = (uint32) ((ebase.simtime - dsu_time_tag_base)
+                        & DSU_TIME_TAG_MASK);
+      return DSU_ACCESS_OK;
+    default:
+      /* Registers this model does not implement read as zero. Returning an
+       * error here would turn a probe of an unimplemented field into a bus
+       * error, which no real slave does for a mapped address. */
+      *data = 0;
+      return DSU_ACCESS_OK;
+    }
+}
+
+static int
+dsu_write (uint32 addr, uint32 * data, uint32 sz)
+{
+  /* The DSU is a passive debug peripheral; writes have no effect. */
+  (void) addr;
+  (void) data;
+  (void) sz;
+  return DSU_ACCESS_OK;
+}
+
+static void
+dsu_add (int irq, uint32 addr, uint32 mask)
+{
+  (void) irq;
+  (void) addr;
+  (void) mask;
+  if (sis_verbose)
+    printf (" Debug support unit                0x%08x\n", DSU_ADDRESS);
+}
+
+const struct grlib_ipcore dsu = {
+  NULL, dsu_reset, dsu_read, dsu_write, dsu_add
+};
 
 /* One-time init. */
 
@@ -89,6 +168,7 @@ init_sim (void)
   grlib_apb_add (&gptimer_apbctrl1, 8, GPTIMER_APBCTRL1_ADDRESS, GPTIMER_ADDRESS_MASK);
   grlib_apb_add (&gptimer_apbctrl2, 7, GPTIMER_APBCTRL2_ADDRESS, GPTIMER_ADDRESS_MASK);
   grlib_apb_add (&greth, 6, GRETH_ADDRESS, 0xFFFF);
+  grlib_ahbs_add (&dsu, 0, DSU_ADDRESS, DSU_ADDR_MASK);
 
   grlib_init ();
   ebase.ramstart = RAM_START;

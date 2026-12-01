@@ -1180,6 +1180,7 @@ uart_write (apbuart_type *uart, uint32_t addr, uint32_t * data, uint32_t sz)
     }
     case APBUART_STATUS_REGISTER_ADDRESS:
     {
+      result = 0;
       break;
     }
     case APBUART_CONTROL_REGISTER_ADDRESS:
