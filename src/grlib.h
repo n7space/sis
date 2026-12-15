@@ -91,6 +91,8 @@ struct grlib_buscore
 
 extern void grlib_ahbs_add (const struct grlib_ipcore *core, int irq,
 			    uint32 addr, uint32 mask);
+extern void grlib_ahbs_add_pnp (const struct grlib_ipcore *core, int irq,
+				uint32 addr, uint32 mask);
 extern void grlib_ahbm_add (const struct grlib_ipcore *core, int irq);
 extern void grlib_apb_add (const struct grlib_ipcore *core, int irq,
 			   uint32 addr, uint32 mask);
