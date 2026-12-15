@@ -81,6 +81,11 @@ main (int argc, char **argv)
   cfile = 0;
   uart_dev1[0] = 0;
 
+  /* The first APBUART (the console) is on stdin/stdout unless -uart1 names
+     another device, as in upstream SIS.  The other APBUARTs stay unconnected
+     unless -uart2 .. -uart6 are given.  */
+  strcpy (uarts[0].uart_io.device.device_path, "stdio");
+
   /* parse start-up switches */
   while (stat < argc)
     {
