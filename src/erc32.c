@@ -221,7 +221,7 @@ static void decode_wcr (void);
 static void decode_mcr (void);
 static void close_port (void);
 static void mec_reset (void);
-static void mec_intack (int32 level);
+static void mec_intack (int32 level, int32 cpu);
 static void chk_irq (void);
 static void mec_irq (int32 level);
 static void set_sfsr (uint32 fault, uint32 addr, uint32 asi, uint32 read);
@@ -231,8 +231,8 @@ static void port_init (void);
 static uint32 read_uart (uint32 addr);
 static void write_uart (uint32 addr, uint32 data);
 static void flush_uart (void);
-static void uarta_tx (void);
-static void uartb_tx (void);
+static void uarta_tx (int32 arg);
+static void uartb_tx (int32 arg);
 static void uart_rx (int32 arg);
 static void uart_intr (int32 arg);
 static void uart_irq_start (void);
@@ -505,8 +505,7 @@ mec_reset ()
 
 
 static void
-mec_intack (level)
-     int32 level;
+mec_intack (int32 level, int32 cpu)
 {
   int irq_test;
 
@@ -1294,7 +1293,7 @@ flush_uart ()
 
 
 static void
-uarta_tx ()
+uarta_tx (int32 arg)
 {
   while (f1open)
     {
@@ -1315,7 +1314,7 @@ uarta_tx ()
 }
 
 static void
-uartb_tx ()
+uartb_tx (int32 arg)
 {
   while (f2open)
     {

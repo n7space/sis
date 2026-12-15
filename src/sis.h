@@ -146,7 +146,7 @@ struct pstate
   int cpu;
   uint64 simtime;		/* local processor time */
   uint32 cache_ctrl;		/* Leon3 cache control register */
-  void (*intack) ();		/* interrupt ack. callback */
+  void (*intack) (int32 level, int32 cpu);	/* interrupt ack. callback */
 
   uint32 mip;
   uint32 mie;
@@ -172,9 +172,12 @@ struct pstate
   uint32 sp[NWIN];
 };
 
+/* Event queue callback, called with the argument given to event () */
+typedef void (*event_func) (int32 arg);
+
 struct evcell
 {
-  void (*cfunc) ();
+  event_func cfunc;
   int32 arg;
   uint64 time;
   struct evcell *nxt;
@@ -291,7 +294,7 @@ extern void init_signals (void);
 
 void print_insn_sis (uint32 addr);
 extern uint32 dis_mem (uint32 addr, uint32 len);
-extern void event (void (*cfunc) (), int32 arg, uint64 delta);
+extern void event (event_func cfunc, int32 arg, uint64 delta);
 extern uint32 now (void);
 extern int check_bpt (struct pstate *sregs);
 extern int check_wpr (struct pstate *sregs, int32 address,
@@ -315,7 +318,7 @@ extern int cpu;			/* active debug cpu */
 extern int ncpu;		/* number of online cpus */
 extern int delta;		/* time slice for MP simulation */
 extern void pwd_enter (struct pstate *sregs);
-extern void remove_event (void (*cfunc) (), int32 arg);
+extern void remove_event (event_func cfunc, int32 arg);
 extern int run_sim (uint64 icount, int dis);
 void save_sp (struct pstate *sregs);
 void cov_start (int address);
@@ -388,13 +391,13 @@ extern const struct memsys rv32;
 extern void gdb_remote (int port);
 extern int simstat;
 extern int new_socket;
-extern void socket_poll ();
+extern void socket_poll (int32 arg);
 
 /* interf.c */
 
 extern int sim_read (uint32 mem, char *buf, int length);
 extern int sim_write (uint32 mem, const char *buf, int length);
-extern void sim_create_inferior ();
+extern void sim_create_inferior (void);
 extern void sim_resume (int step);
 extern int sim_insert_swbreakpoint (uint32 addr, int len);
 extern int sim_remove_swbreakpoint (uint32 addr, int len);

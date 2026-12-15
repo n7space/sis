@@ -846,7 +846,7 @@ int_handler (int sig)
 void
 init_signals ()
 {
-  typedef void (*PFI) ();
+  typedef void (*PFI) (int);
   static PFI int_tab[2];
 
   int_tab[0] = signal (SIGTERM, int_handler);
@@ -933,7 +933,7 @@ dis_mem (addr, len)
 
 void
 event (cfunc, arg, delta)
-     void (*cfunc) ();
+     event_func cfunc;
      int32 arg;
      uint64 delta;
 {
@@ -972,7 +972,7 @@ event (cfunc, arg, delta)
 /* remove event from event queue */
 void
 remove_event (cfunc, arg)
-     void (*cfunc) ();
+     event_func cfunc;
      int32 arg;
 {
   struct evcell *ev1, *evdel;
@@ -1022,7 +1022,7 @@ advance_time (endtime)
 {
 
   struct evcell *evrem;
-  void (*cfunc) ();
+  event_func cfunc;
   uint32 arg;
 
   while (ebase.evtime <= endtime)
