@@ -30,6 +30,8 @@ sis_usage ()
   printf ("[-freq frequency] [-c batch_file]\n");
   printf ("[-erc32] [-leon2] [-leon3] [-griscv] [-rv32]\n");
   printf ("[-d] [-v] [-rt] [-bridge name] [files]\n");
+  printf ("-uart1 defaults to stdio (stdin/stdout); -uart2 .. -uart6 are\n");
+  printf ("unconnected unless given a device or file\n");
 }
 
 void

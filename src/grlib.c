@@ -146,19 +146,40 @@ grlib_ahbm_add (const struct grlib_ipcore *core, int irq)
   ahbmi++;
 }
 
-void
-grlib_ahbs_add (const struct grlib_ipcore *core, int irq,
-		uint32 addr, uint32 mask)
+/* Add an AHB slave whose address window is ~(MASK << SHIFT) + 1 bytes
+   from ADDR.  */
+static void
+ahbs_add (const struct grlib_ipcore *core, int irq,
+	  uint32 addr, uint32 mask, int shift)
 {
   ahbscores[ahbsi].core = core;
   if (core->add)
     {
       ahbscores[ahbsi].start = addr;
-      ahbscores[ahbsi].end = addr + ~(mask << 24) + 1;
-      ahbscores[ahbsi].mask = ~(mask << 24);
+      ahbscores[ahbsi].end = addr + ~(mask << shift) + 1;
+      ahbscores[ahbsi].mask = ~(mask << shift);
       core->add (irq, addr, mask);
     }
   ahbsi++;
+}
+
+/* MASK counts in 16 MiB units, so that the LEON3 (GR712RC) APB bridge at
+   0x80000000 also reaches the APBUARTs at 0x801xxxxx.  */
+void
+grlib_ahbs_add (const struct grlib_ipcore *core, int irq,
+		uint32 addr, uint32 mask)
+{
+  ahbs_add (core, irq, addr, mask, 24);
+}
+
+/* MASK counts in 1 MiB units, as in GRLIB plug&play.  Needed where a 16 MiB
+   window does not fit, such as the GR740 APB bridge at 0xFF900000, which
+   would wrap past the end of the address space.  */
+void
+grlib_ahbs_add_pnp (const struct grlib_ipcore *core, int irq,
+		    uint32 addr, uint32 mask)
+{
+  ahbs_add (core, irq, addr, mask, 20);
 }
 
 int
@@ -293,7 +314,7 @@ const struct grlib_ipcore l2c = {
 /* ------------------- LEON3 -----------------------*/
 
 static void
-leon3_add ()
+leon3_add (int irq, uint32 addr, uint32 mask)
 {
   grlib_ahbmpp_add (GRLIB_PP_ID (VENDOR_GAISLER, GAISLER_LEON3, 0, 0));
   if (sis_verbose)
@@ -1330,12 +1351,12 @@ uart_add (apbuart_type *uart)
   return result;
 }
 
+/* Register UART at the address and interrupt the platform assigned to it.
+   Each APBUART core has its own add callback, so the UART is known here
+   whatever address map the platform (LEON3, GR740, ...) uses.  */
 static void
-apbuart_add (int irq, uint32 addr, uint32 mask)
+apbuart_add (apbuart_type *uart, int irq, uint32 addr)
 {
-  apbuart_type *uart = get_uart_by_address (addr);
-  assert(uart);
-
   if (strcmp (uart->uart_io.device.device_path, "") != 0)
   {
     uart->address = addr;
@@ -1345,28 +1366,64 @@ apbuart_add (int irq, uint32 addr, uint32 mask)
   }
 }
 
+static void
+apbuart0_add (int irq, uint32 addr, uint32 mask)
+{
+  apbuart_add (&uarts[0], irq, addr);
+}
+
+static void
+apbuart1_add (int irq, uint32 addr, uint32 mask)
+{
+  apbuart_add (&uarts[1], irq, addr);
+}
+
+static void
+apbuart2_add (int irq, uint32 addr, uint32 mask)
+{
+  apbuart_add (&uarts[2], irq, addr);
+}
+
+static void
+apbuart3_add (int irq, uint32 addr, uint32 mask)
+{
+  apbuart_add (&uarts[3], irq, addr);
+}
+
+static void
+apbuart4_add (int irq, uint32 addr, uint32 mask)
+{
+  apbuart_add (&uarts[4], irq, addr);
+}
+
+static void
+apbuart5_add (int irq, uint32 addr, uint32 mask)
+{
+  apbuart_add (&uarts[5], irq, addr);
+}
+
 const struct grlib_ipcore apbuart0 = {
-  apbuart0_init, apbuart0_reset, apbuart0_read, apbuart0_write, apbuart_add
+  apbuart0_init, apbuart0_reset, apbuart0_read, apbuart0_write, apbuart0_add
 };
 
 const struct grlib_ipcore apbuart1 = {
-  apbuart1_init, apbuart1_reset, apbuart1_read, apbuart1_write, apbuart_add
+  apbuart1_init, apbuart1_reset, apbuart1_read, apbuart1_write, apbuart1_add
 };
 
 const struct grlib_ipcore apbuart2 = {
-  apbuart2_init, apbuart2_reset, apbuart2_read, apbuart2_write, apbuart_add
+  apbuart2_init, apbuart2_reset, apbuart2_read, apbuart2_write, apbuart2_add
 };
 
 const struct grlib_ipcore apbuart3 = {
-  apbuart3_init, apbuart3_reset, apbuart3_read, apbuart3_write, apbuart_add
+  apbuart3_init, apbuart3_reset, apbuart3_read, apbuart3_write, apbuart3_add
 };
 
 const struct grlib_ipcore apbuart4 = {
-  apbuart4_init, apbuart4_reset, apbuart4_read, apbuart4_write, apbuart_add
+  apbuart4_init, apbuart4_reset, apbuart4_read, apbuart4_write, apbuart4_add
 };
 
 const struct grlib_ipcore apbuart5 = {
-  apbuart5_init, apbuart5_reset, apbuart5_read, apbuart5_write, apbuart_add
+  apbuart5_init, apbuart5_reset, apbuart5_read, apbuart5_write, apbuart5_add
 };
 
 /* ------------------- SDCTRL -----------------------*/

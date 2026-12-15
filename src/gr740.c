@@ -59,12 +59,19 @@ init_sim (void)
 
   irqmp_extirq = 10;
 
+  uart_dumbio = dumbio;
+  uart_nouartrx = nouartrx;
+  uart_sis_verbose = sis_verbose;
+  uart_tty_setup = tty_setup;
+
   for (i = 0; i < NCPU; i++)
     grlib_ahbm_add (&leon3s, 0);
 
-  grlib_ahbs_add (&apbmst, 0, APBSTART, 0xFFF);
-  grlib_ahbs_add (&sdctrl, 0, RAM_START, RAM_MASKPP);
-  grlib_ahbs_add (&l2c, 0, 0xF0000000, 0xFFF);
+  /* GR740 windows are in plug&play units of 1 MiB: the APB bridge at
+     0xFF900000 cannot have the 16 MiB window of grlib_ahbs_add ().  */
+  grlib_ahbs_add_pnp (&apbmst, 0, APBSTART, 0xFFF);
+  grlib_ahbs_add_pnp (&sdctrl, 0, RAM_START, RAM_MASKPP);
+  grlib_ahbs_add_pnp (&l2c, 0, 0xF0000000, 0xFFF);
 
   grlib_apb_add (&apbuart0, 3, APBSTART + 0x00000, 0xFFF);
   grlib_apb_add (&irqmp, 0, APBSTART + 0x04000, 0xFFF);

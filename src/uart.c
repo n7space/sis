@@ -350,36 +350,23 @@ get_uart_by_address (uint32_t address)
   return result;
 }
 
+/* Find the UART that was registered with interrupt IRQ (see apbuart_add in
+   grlib.c); the interrupt numbers differ between platforms.  */
 apbuart_type *
 get_uart_by_irq (uint8_t irq)
 {
-  apbuart_type *result;
+  int i;
 
-  switch(irq)
-  {
-    case APBUART0_IRQ:
-      result = &uarts[0];
-      break;
-    case APBUART1_IRQ:
-      result = &uarts[1];
-      break;
-    case APBUART2_IRQ:
-      result = &uarts[2];
-      break;
-    case APBUART3_IRQ:
-      result = &uarts[3];
-      break;
-    case APBUART4_IRQ:
-      result = &uarts[4];
-      break;
-    case APBUART5_IRQ:
-      result = &uarts[5];
-      break;
-    default:
-      result = NULL;
-  }
+  if (irq == 0)
+    return NULL;
 
-  return result;
+  for (i = 0; i < APBUART_NUM; i++)
+    {
+      if (uarts[i].irq == irq)
+        return &uarts[i];
+    }
+
+  return NULL;
 }
 
 uint32_t
